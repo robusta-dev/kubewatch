@@ -19,10 +19,13 @@ RUN apt-get update && \
     apt-get clean && \
     mkdir -p "$GOPATH/src/github.com/bitnami-labs/kubewatch"
 
-ADD . "$GOPATH/src/github.com/bitnami-labs/kubewatch"
+WORKDIR "$GOPATH/src/github.com/bitnami-labs/kubewatch"
+COPY go.mod go.sum main.go ./
+COPY cmd/ cmd/
+COPY config/ config/
+COPY pkg/ pkg/
 
-RUN cd "$GOPATH/src/github.com/bitnami-labs/kubewatch" && \
-    CGO_ENABLED=0 GOOS=linux GOARCH=$(dpkg --print-architecture) go build -a --installsuffix cgo --ldflags="-s" -o /kubewatch
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=$(dpkg --print-architecture) go build -a --installsuffix cgo --ldflags="-s" -o /kubewatch
 
 # Patching CVE-2026-4046, CVE-2026-4437: requires glibc >= 2.44, provided by chainguard/bash built after May 2026
 # Patching CVE-2026-34180, CVE-2026-34181, CVE-2026-34182 (+12 more): requires libcrypto3 >= 3.6.3-r0
