@@ -1,7 +1,9 @@
+CHECK_PACKAGE_FILES="$(cd "$(dirname "$0")/.." && pwd)/scripts/check_package_files.py"
 rm -rf ./tmp
 mkdir ./tmp
 cd ./tmp
 helm package ../kubewatch
+python3 "$CHECK_PACKAGE_FILES" --root ../kubewatch ./*.tgz || exit 1
 mkdir kubewatch
 mv *.tgz ./kubewatch
 curl https://robusta-charts.storage.googleapis.com/index.yaml > index.yaml
