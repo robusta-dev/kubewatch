@@ -5,6 +5,7 @@ on:
     types: [published]
 env:
   RELEASE_VER : ${{ github.event.release.tag_name }}
+  IMAGE: us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/kubewatch
 jobs:
   setup-build-publish-deploy:
     name: Build images
@@ -30,16 +31,20 @@ jobs:
     - name: Configure Docker Registry
       run: gcloud auth configure-docker us-central1-docker.pkg.dev
 
-    - name: Login to Docker Hub
-      uses: docker/login-action@dd4fa0671be5250ee6f50aedf4cb05514abda2c7 # v1.14.1
-      with:
-        username: ${{ secrets.DOCKER_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
-
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f211e3e9ded2d9377c8cadc4489a4e38014bc4c9 # v1.7.0
 
+    # A published tag cannot be pushed again, so a re-run of a release keeps the image it already pushed.
+    - name: Check whether the image is already published
+      id: image
+      run: |
+        if docker buildx imagetools inspect "$IMAGE:$RELEASE_VER" > /dev/null 2>&1; then
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::$IMAGE:$RELEASE_VER is already published, keeping it"
+        fi
+
     - name: Build and push Docker images
+      if: steps.image.outputs.published != 'true'
       uses: docker/build-push-action@ac9327eae2b366085ac7f6a2d02df8aa8ead720a # v2.10.0
       with:
         file: Dockerfile
@@ -47,9 +52,27 @@ jobs:
         platforms: linux/arm64,linux/amd64
         push: true
         tags: |
-          us-central1-docker.pkg.dev/genuine-flight-317411/devel/kubewatch:${{ env.RELEASE_VER }}
-          robustadev/kubewatch:${{ env.RELEASE_VER }}
+          ${{ env.IMAGE }}:${{ env.RELEASE_VER }}
+
+    # The chart is published once per chart version, with the image of the release that publishes it.
+    # Bump `version` in helm/kubewatch/Chart.yaml to publish it again.
+    - name: Check whether the chart version is already published
+      if: ${{ !github.event.release.prerelease }}
+      id: chart
+      run: |
+        set -euo pipefail
+        version=$(helm show chart helm/kubewatch | sed -n 's/^version: //p')
+        helm repo add robusta https://robusta-charts.storage.googleapis.com
+        found=$(helm search repo robusta/kubewatch --version "=$version" --output json | jq length)
+        if [ "$found" = 0 ]; then
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "Chart $version is already published, skipping"
+        fi
 
     - name: Upload helm chart
+      if: steps.chart.outputs.publish == 'true'
       run: |
+        sed -i "s/^  tag: v0\.0\.0$/  tag: $RELEASE_VER/" helm/kubewatch/values.yaml
+        grep -qxF "  tag: $RELEASE_VER" helm/kubewatch/values.yaml
         cd helm && ./upload_chart.sh

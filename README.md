@@ -27,10 +27,12 @@ A diagram showing the two options is shown below. The flow that only uses KubeWa
 
 ![image](https://github.com/user-attachments/assets/b271e635-70d6-4bc8-9f61-4c8ae4771be4)
 
-# Latest image
+# Image
+
+Replace `<version>` with a version from the [releases page](https://github.com/robusta-dev/kubewatch/releases). There is no `latest` tag.
 
 ```
-robustadev/kubewatch:v2.9.0
+us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/kubewatch:<version>
 ```
 
 # Usage
@@ -309,13 +311,13 @@ INFO[0000] Kubewatch controller synced and ready         pkg=kubewatch-pod
 To Run Kubewatch Container interactively, place the config file in `$HOME/.kubewatch.yaml` location and use the following command.
 
 ```
-docker run --rm -it --network host -v $HOME/.kubewatch.yaml:/root/.kubewatch.yaml -v $HOME/.kube/config:/opt/bitnami/kubewatch/.kube/config --name <container-name> robustadev/kubewatch
+docker run --rm -it --network host -v $HOME/.kubewatch.yaml:/root/.kubewatch.yaml -v $HOME/.kube/config:/opt/bitnami/kubewatch/.kube/config --name <container-name> us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/kubewatch:<version>
 ```
 
 Example:
 
 ```
-$ docker run --rm -it --network host -v $HOME/.kubewatch.yaml:/root/.kubewatch.yaml -v $HOME/.kube/config:/opt/bitnami/kubewatch/.kube/config --name kubewatch-app robustadev/kubewatch
+$ docker run --rm -it --network host -v $HOME/.kubewatch.yaml:/root/.kubewatch.yaml -v $HOME/.kube/config:/opt/bitnami/kubewatch/.kube/config --name kubewatch-app us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/kubewatch:<version>
 
 ==> Writing config file...
 INFO[0000] Starting kubewatch controller                 pkg=kubewatch-service
@@ -332,7 +334,7 @@ INFO[0000] Processing add to namespace: default          pkg=kubewatch-namespace
 To Demonise Kubewatch container use
 
 ```
-$ docker run --rm -d --network host -v $HOME/.kubewatch.yaml:/root/.kubewatch.yaml -v $HOME/.kube/config:/opt/bitnami/kubewatch/.kube/config --name kubewatch-app robustadev/kubewatch
+$ docker run --rm -d --network host -v $HOME/.kubewatch.yaml:/root/.kubewatch.yaml -v $HOME/.kube/config:/opt/bitnami/kubewatch/.kube/config --name kubewatch-app us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/kubewatch:<version>
 ```
 
 # Configure

@@ -52,7 +52,7 @@ extraDeploy: []
 ## @section Kubewatch parameters
 
 ## Robusta Kubewatch image versions
-## ref: https://hub.docker.com/r/robustadev/kubewatch/tags
+## ref: https://github.com/robusta-dev/kubewatch/releases
 ## Bitnami Kubewatch image versions (depricated)
 ## ref: https://hub.docker.com/r/bitnami/kubewatch-archived/tags
 ## @param image.repository Kubewatch image repository
@@ -61,8 +61,9 @@ extraDeploy: []
 ## @param image.pullSecrets Specify docker-registry secret names as an array
 ##
 image:
-  repository: robustadev/kubewatch
-  tag: v2.9.0
+  repository: us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/kubewatch
+  # set to the released version by .github/workflows/release.yaml
+  tag: v0.0.0
   ## Specify a imagePullPolicy
   ## Defaults to 'Always' if image tag is 'latest', else set to 'IfNotPresent'
   ## ref: https://kubernetes.io/docs/user-guide/images/#pre-pulling-images
