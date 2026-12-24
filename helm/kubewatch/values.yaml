@@ -61,7 +61,7 @@ extraDeploy: []
 ## @param image.pullSecrets Specify docker-registry secret names as an array
 ##
 image:
-  repository: us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/kubewatch
+  repository: us-central1-docker.pkg.dev/genuine-flight-317411/robusta/kubewatch
   # set to the released version by .github/workflows/release.yaml
   tag: v0.0.0
   ## Specify a imagePullPolicy

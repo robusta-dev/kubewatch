@@ -5,7 +5,7 @@ on:
     types: [published]
 env:
   RELEASE_VER : ${{ github.event.release.tag_name }}
-  IMAGE: us-central1-docker.pkg.dev/genuine-flight-317411/public-releases/kubewatch
+  IMAGE: us-central1-docker.pkg.dev/genuine-flight-317411/robusta/kubewatch
 jobs:
   setup-build-publish-deploy:
     name: Build images
