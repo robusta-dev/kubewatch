@@ -1,15 +1,25 @@
 name: Release Robusta
 
 on:
-  release:
-    types: [published]
+  # started by start-release.yaml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Git tag to release. Its commit has to be on master.
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag }}
+
 env:
-  RELEASE_VER : ${{ github.event.release.tag_name }}
+  RELEASE_VER : ${{ inputs.tag }}
   IMAGE: us-central1-docker.pkg.dev/genuine-flight-317411/robusta/kubewatch
 jobs:
   setup-build-publish-deploy:
     name: Build images
     runs-on: ubuntu-latest
+    environment: release
 
     permissions:
       contents: 'read'
@@ -17,6 +27,26 @@ jobs:
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+
+    - name: Select the release commit
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        set -euo pipefail
+        if ! [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+          echo "::error::the tag is not a version"; exit 1
+        fi
+        # a tag can move, so the commit is read once and everything below builds that commit
+        commit=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}") || { echo "::error::tag $TAG not found"; exit 1; }
+        # GITHUB_SHA is the commit of master that this run started on
+        if ! git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
+          echo "::error::tag $TAG is not on master; merge its commit first"; exit 1
+        fi
+        git checkout --quiet --detach "$commit"
+        echo "Releasing $TAG from $commit"
 
     - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
       with:
@@ -34,11 +64,14 @@ jobs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f211e3e9ded2d9377c8cadc4489a4e38014bc4c9 # v1.7.0
 
-    # A published tag cannot be pushed again, so a re-run of a release keeps the image it already pushed.
+    # A published tag cannot be pushed again. Only a re-run of the same release keeps the image it already pushed.
     - name: Check whether the image is already published
       id: image
       run: |
         if docker buildx imagetools inspect "$IMAGE:$RELEASE_VER" > /dev/null 2>&1; then
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            echo "::error::$IMAGE:$RELEASE_VER already exists; release a new version"; exit 1
+          fi
           echo "published=true" >> "$GITHUB_OUTPUT"
           echo "::notice::$IMAGE:$RELEASE_VER is already published, keeping it"
         fi
@@ -56,8 +89,18 @@ jobs:
 
     # The chart is published once per chart version, with the image of the release that publishes it.
     # Bump `version` in helm/kubewatch/Chart.yaml to publish it again.
+    - name: Check whether this is a pre-release
+      id: release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        prerelease=$(gh release view "$RELEASE_VER" --json isPrerelease --jq .isPrerelease)
+        echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
     - name: Check whether the chart version is already published
-      if: ${{ !github.event.release.prerelease }}
+      if: steps.release.outputs.prerelease == 'false'
       id: chart
       run: |
         set -euo pipefail
