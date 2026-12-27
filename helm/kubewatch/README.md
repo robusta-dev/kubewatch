@@ -1,10 +1,10 @@
 <!--- app-name: Kubewatch -->
 
-# Kubewatch packaged by Bitnami
+# Kubewatch
 
 Kubewatch is a Kubernetes watcher that currently publishes notification to Slack. Run it in your k8s cluster, and you will get event notifications in a slack channel.
 
-[Overview of Kubewatch](https://github.com/bitnami-labs/kubewatch)
+[Overview of Kubewatch](https://github.com/robusta-dev/kubewatch)
 
 ## TL;DR
 
@@ -27,7 +27,7 @@ This chart bootstraps a kubewatch deployment on a [Kubernetes](https://kubernete
 To install the chart with the release name `my-release`:
 
 ```console
-$ helm install my-release bitnami/kubewatch
+$ helm install my-release robusta/kubewatch
 ```
 
 The command deploys kubewatch on the Kubernetes cluster in the default configuration. The [Parameters](#parameters) section lists the parameters that can be configured during installation.
@@ -71,9 +71,9 @@ The command removes all the Kubernetes components associated with the chart and 
 
 | Name                                     | Description                                                                      | Value                  |
 | ---------------------------------------- | -------------------------------------------------------------------------------- | ---------------------- |
-| `image.registry`                         | Kubewatch image registry                                                         | `docker.io`            |
-| `image.repository`                       | Kubewatch image repository                                                       | `bitnami/kubewatch`    |
-| `image.tag`                              | Kubewatch image tag (immutable tags are recommended)                             | `0.1.0-debian-10-r513` |
+| `image.registry`                         | Kubewatch image registry. When set, it replaces the host in `image.repository`   | `""`                   |
+| `image.repository`                       | Kubewatch image repository                                                       | `us-central1-docker.pkg.dev/genuine-flight-317411/robusta/kubewatch` |
+| `image.tag`                              | Kubewatch image tag (immutable tags are recommended)                             | the release version    |
 | `image.pullPolicy`                       | Kubewatch image pull policy                                                      | `IfNotPresent`         |
 | `image.pullSecrets`                      | Specify docker-registry secret names as an array                                 | `[]`                   |
 | `hostAliases`                            | Add deployment host aliases                                                      | `[]`                   |
@@ -189,14 +189,14 @@ The command removes all the Kubernetes components associated with the chart and 
 Specify each parameter using the `--set key=value[,key=value]` argument to `helm install`. For example,
 
 ```console
-$ helm install my-release bitnami/kubewatch \
+$ helm install my-release robusta/kubewatch \
   --set=slack.channel="#bots",slack.token="XXXX-XXXX-XXXX"
 ```
 
 Alternatively, a YAML file that specifies the values for the above parameters can be provided while installing the chart. For example,
 
 ```console
-$ helm install my-release -f values.yaml bitnami/kubewatch
+$ helm install my-release -f values.yaml robusta/kubewatch
 ```
 
 > **Tip**: You can use the default [values.yaml](values.yaml)
@@ -207,7 +207,17 @@ $ helm install my-release -f values.yaml bitnami/kubewatch
 
 It is strongly recommended to use immutable tags in a production environment. This ensures your deployment does not change automatically if the same tag is updated with a different image.
 
-Bitnami will release a new chart updating its containers if a new version of the main container, significant changes, or critical vulnerabilities exist.
+Each Kubewatch release publishes a chart with the same version. Chart `4.0.0` installs image `v4.0.0`.
+
+### Using a mirror
+
+Set `global.imageRegistry` to pull the image from your own registry. It replaces the default host and keeps the rest of the path. For example, `global.imageRegistry=mirror.example.com` uses:
+
+```
+mirror.example.com/genuine-flight-317411/robusta/kubewatch:<version>
+```
+
+For a different path, set the full location in `image.repository` and leave `global.imageRegistry` empty.
 
 ### Create a Slack bot
 
@@ -269,6 +279,13 @@ As an alternative, you can use of the preset configurations for pod affinity, po
 Find more information about how to deal with common errors related to Bitnami's Helm charts in [this troubleshooting guide](https://docs.bitnami.com/general/how-to/troubleshoot-helm-chart-issues).
 
 ## Upgrading
+
+### To 4.0.0
+
+- The chart now has the same version as the Kubewatch release. This is why the version moves from 3.5.0 to 4.0.0.
+- The image moved from `robustadev/kubewatch` on Docker Hub to `us-central1-docker.pkg.dev/genuine-flight-317411/robusta/kubewatch`. Allow the new host if you limit where images come from.
+- If you set `global.imageRegistry`, copy the image to the new path in your registry. See [Using a mirror](#using-a-mirror).
+- The new location has releases from 4.0.0 on. If you set `image.tag` to an older version, also set `image.repository=robustadev/kubewatch`.
 
 ### To 3.0.0
 
