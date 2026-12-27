@@ -130,40 +130,46 @@ type Hipchat struct {
 
 // Mattermost contains mattermost configuration
 type Mattermost struct {
-	Channel  string `json:"room"`
-	Url      string `json:"url"`
-	Username string `json:"username"`
+	Channel  string            `json:"room"`
+	Url      string            `json:"url"`
+	Username string            `json:"username"`
+	Headers  map[string]string `json:"headers"`
 }
 
 // Flock contains flock configuration
 type Flock struct {
 	// URL of the flock API.
-	Url string `json:"url"`
+	Url     string            `json:"url"`
+	Headers map[string]string `json:"headers"`
 }
 
 // Webhook contains webhook configuration
 type Webhook struct {
 	// Webhook URL.
-	Url     string `json:"url"`
-	Cert    string `json:"cert"`
-	TlsSkip bool   `json:"tlsskip"`
+	Url     string            `json:"url"`
+	Cert    string            `json:"cert"`
+	TlsSkip bool              `json:"tlsskip"`
+	Headers map[string]string `json:"headers"`
 }
 
 // Lark contains lark configuration
 type Lark struct {
 	// Webhook URL.
-	WebhookURL string `json:"webhookurl"`
+	WebhookURL string            `json:"webhookurl"`
+	Headers    map[string]string `json:"headers"`
 }
 
 // CloudEvent contains CloudEvent configuration
 type CloudEvent struct {
-	Url string `json:"url"`
+	Url     string            `json:"url"`
+	Headers map[string]string `json:"headers"`
 }
 
 // MSTeams contains MSTeams configuration
 type MSTeams struct {
 	// MSTeams API Webhook URL.
-	WebhookURL string `json:"webhookurl"`
+	WebhookURL string            `json:"webhookurl"`
+	Headers    map[string]string `json:"headers"`
 }
 
 // SMTP contains SMTP configuration.

@@ -30,6 +30,7 @@ import (
 
 	"github.com/bitnami-labs/kubewatch/config"
 	"github.com/bitnami-labs/kubewatch/pkg/event"
+	"github.com/bitnami-labs/kubewatch/pkg/utils"
 )
 
 var webhookErrMsg = `
@@ -48,7 +49,8 @@ Command line flags will override environment variables
 // Webhook handler implements handler.Handler interface,
 // Notify event to Webhook channel
 type Webhook struct {
-	Url string
+	Url     string
+	Headers map[string]string
 }
 
 // WebhookMessage for messages
@@ -80,6 +82,7 @@ func (m *Webhook) Init(c *config.Config) error {
 	}
 
 	m.Url = url
+	m.Headers = c.Handler.Webhook.Headers
 
 	if tlsSkip {
 		http.DefaultTransport.(*http.Transport).TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
@@ -106,7 +109,7 @@ func (m *Webhook) Init(c *config.Config) error {
 func (m *Webhook) Handle(e event.Event) {
 	webhookMessage := prepareWebhookMessage(e, m)
 
-	err := postMessage(m.Url, webhookMessage)
+	err := postMessage(m.Url, m.Headers, webhookMessage)
 	if err != nil {
 		logrus.Printf("%s\n", err)
 		return
@@ -136,7 +139,7 @@ func prepareWebhookMessage(e event.Event, m *Webhook) *WebhookMessage {
 	}
 }
 
-func postMessage(url string, webhookMessage *WebhookMessage) error {
+func postMessage(url string, headers map[string]string, webhookMessage *WebhookMessage) error {
 	message, err := json.Marshal(webhookMessage)
 	if err != nil {
 		return err
@@ -147,6 +150,7 @@ func postMessage(url string, webhookMessage *WebhookMessage) error {
 		return err
 	}
 	req.Header.Add("Content-Type", "application/json")
+	utils.SetHeaders(req, headers)
 
 	client := &http.Client{}
 	_, err = client.Do(req)

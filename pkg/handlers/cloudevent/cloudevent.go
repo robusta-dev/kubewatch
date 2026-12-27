@@ -31,6 +31,7 @@ import (
 	"github.com/bitnami-labs/kubewatch/pkg/filter"
 	"github.com/bitnami-labs/kubewatch/pkg/metrics"
 	"github.com/bitnami-labs/kubewatch/pkg/redact"
+	"github.com/bitnami-labs/kubewatch/pkg/utils"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
@@ -50,6 +51,7 @@ Command line flags will override environment variables
 // Notify event to Webhook channel
 type CloudEvent struct {
 	Url       string
+	Headers   map[string]string
 	StartTime uint64
 	Counter   uint64
 	Filter    *filter.Filter
@@ -79,6 +81,7 @@ type CloudEventMessageData struct {
 
 func (m *CloudEvent) Init(c *config.Config) error {
 	m.Url = c.Handler.CloudEvent.Url
+	m.Headers = c.Handler.CloudEvent.Headers
 	m.StartTime = uint64(time.Now().Unix())
 	m.Counter = 0
 	m.Filter = filter.NewFilter()
@@ -184,6 +187,7 @@ func (m *CloudEvent) postMessage(webhookMessage *CloudEventMessage) error {
 		return err
 	}
 	req.Header.Add("Content-Type", "application/json")
+	utils.SetHeaders(req, m.Headers)
 
 	client := &http.Client{}
 	resp, err := client.Do(req)

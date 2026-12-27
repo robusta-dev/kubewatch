@@ -28,6 +28,7 @@ import (
 
 	"github.com/bitnami-labs/kubewatch/config"
 	"github.com/bitnami-labs/kubewatch/pkg/event"
+	"github.com/bitnami-labs/kubewatch/pkg/utils"
 )
 
 var mattermostColors = map[string]string{
@@ -55,6 +56,7 @@ Command line flags will override environment variables
 type Mattermost struct {
 	Channel  string
 	Url      string
+	Headers  map[string]string
 	Username string
 }
 
@@ -93,6 +95,7 @@ func (m *Mattermost) Init(c *config.Config) error {
 
 	m.Channel = channel
 	m.Url = url
+	m.Headers = c.Handler.Mattermost.Headers
 	m.Username = username
 
 	return checkMissingMattermostVars(m)
@@ -102,7 +105,7 @@ func (m *Mattermost) Init(c *config.Config) error {
 func (m *Mattermost) Handle(e event.Event) {
 	mattermostMessage := prepareMattermostMessage(e, m)
 
-	err := postMessage(m.Url, mattermostMessage)
+	err := postMessage(m.Url, m.Headers, mattermostMessage)
 	if err != nil {
 		logrus.Printf("%s\n", err)
 		return
@@ -133,7 +136,7 @@ func prepareMattermostMessage(e event.Event, m *Mattermost) *MattermostMessage {
 	}
 }
 
-func postMessage(url string, mattermostMessage *MattermostMessage) error {
+func postMessage(url string, headers map[string]string, mattermostMessage *MattermostMessage) error {
 	message, err := json.Marshal(mattermostMessage)
 	if err != nil {
 		return err
@@ -144,6 +147,7 @@ func postMessage(url string, mattermostMessage *MattermostMessage) error {
 		return err
 	}
 	req.Header.Add("Content-Type", "application/json")
+	utils.SetHeaders(req, headers)
 
 	client := &http.Client{}
 	_, err = client.Do(req)
