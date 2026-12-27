@@ -33,6 +33,8 @@ handler:
   cloudevent:
     # CloudEvent webhook URL.
     url: ""
+    # Extra request headers, also on webhook, msteams, mattermost, flock and lark.
+    headers: {}
   msteams:
     # MSTeams API Webhook URL.
     webhookurl: ""

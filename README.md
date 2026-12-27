@@ -192,6 +192,18 @@ were added or removed — it just does not tell you their values. Handlers that
 serialize whole objects, such as `cloudevent`, redact again on the bytes they are
 about to send.
 
+#### Custom request headers
+
+The `webhook`, `cloudevent`, `msteams`, `mattermost`, `flock` and `lark` handlers accept a `headers` map, sent with every request. `{{ env.NAME }}` is replaced with that environment variable:
+
+```yaml
+handler:
+  webhook:
+    url: "https://example.com/events"
+    headers:
+      Authorization: Bearer {{ env.WEBHOOK_TOKEN }}
+```
+
 #### Working with RBAC
 
 Kubernetes Engine clusters running versions 1.6 or higher introduced Role-Based Access Control (RBAC). We can create `ServiceAccount` for it to work with RBAC.

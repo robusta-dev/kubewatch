@@ -28,6 +28,7 @@ import (
 
 	"github.com/bitnami-labs/kubewatch/config"
 	"github.com/bitnami-labs/kubewatch/pkg/event"
+	"github.com/bitnami-labs/kubewatch/pkg/utils"
 )
 
 var flockColors = map[string]string{
@@ -51,7 +52,8 @@ Command line flags will override environment variables
 // Flock handler implements handler.Handler interface,
 // Notify event to Flock channel
 type Flock struct {
-	Url string
+	Url     string
+	Headers map[string]string
 }
 
 // FlockMessage struct
@@ -82,6 +84,7 @@ func (f *Flock) Init(c *config.Config) error {
 	}
 
 	f.Url = url
+	f.Headers = c.Handler.Flock.Headers
 
 	return checkMissingFlockVars(f)
 }
@@ -90,7 +93,7 @@ func (f *Flock) Init(c *config.Config) error {
 func (f *Flock) Handle(e event.Event) {
 	flockMessage := prepareFlockMessage(e, f)
 
-	err := postMessage(f.Url, flockMessage)
+	err := postMessage(f.Url, f.Headers, flockMessage)
 	if err != nil {
 		logrus.Printf("%s\n", err)
 		return
@@ -120,7 +123,7 @@ func prepareFlockMessage(e event.Event, f *Flock) *FlockMessage {
 	}
 }
 
-func postMessage(url string, flockMessage *FlockMessage) error {
+func postMessage(url string, headers map[string]string, flockMessage *FlockMessage) error {
 	message, err := json.Marshal(flockMessage)
 	if err != nil {
 		return err
@@ -131,6 +134,7 @@ func postMessage(url string, flockMessage *FlockMessage) error {
 		return err
 	}
 	req.Header.Add("Content-Type", "application/json")
+	utils.SetHeaders(req, headers)
 
 	client := &http.Client{}
 	_, err = client.Do(req)

@@ -27,6 +27,7 @@ import (
 
 	"github.com/bitnami-labs/kubewatch/config"
 	"github.com/bitnami-labs/kubewatch/pkg/event"
+	"github.com/bitnami-labs/kubewatch/pkg/utils"
 )
 
 var msteamsErrMsg = `
@@ -84,6 +85,7 @@ type TeamsMessageCardSectionFacts struct {
 type MSTeams struct {
 	// TeamsWebhookURL is the webhook url of the Teams connector
 	TeamsWebhookURL string
+	Headers         map[string]string
 }
 
 // sendCard sends the JSON Encoded TeamsMessageCard to the webhook URL
@@ -92,7 +94,13 @@ func sendCard(ms *MSTeams, card *TeamsMessageCard) (*http.Response, error) {
 	if err := json.NewEncoder(buffer).Encode(card); err != nil {
 		return nil, fmt.Errorf("Failed encoding message card: %v", err)
 	}
-	res, err := http.Post(ms.TeamsWebhookURL, "application/json", buffer)
+	req, err := http.NewRequest("POST", ms.TeamsWebhookURL, buffer)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Add("Content-Type", "application/json")
+	utils.SetHeaders(req, ms.Headers)
+	res, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("Failed sending to webhook url %s. Got the error: %v",
 			ms.TeamsWebhookURL, err)
@@ -124,6 +132,7 @@ func (ms *MSTeams) Init(c *config.Config) error {
 	}
 
 	ms.TeamsWebhookURL = webhookURL
+	ms.Headers = c.Handler.MSTeams.Headers
 	return nil
 }
 
