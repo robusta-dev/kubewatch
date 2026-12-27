@@ -1,14 +1,25 @@
 name: Release Robusta
 
 on:
-  release:
-    types: [published]
+  # started by start-release.yaml
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Git tag to release. Its commit has to be on master.
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ inputs.tag }}
+
 env:
-  RELEASE_VER : ${{ github.event.release.tag_name }}
+  RELEASE_VER : ${{ inputs.tag }}
+  IMAGE: us-central1-docker.pkg.dev/genuine-flight-317411/robusta/kubewatch
 jobs:
   setup-build-publish-deploy:
     name: Build images
     runs-on: ubuntu-latest
+    environment: release
 
     permissions:
       contents: 'read'
@@ -16,6 +27,26 @@ jobs:
 
     steps:
     - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+
+    - name: Select the release commit
+      env:
+        TAG: ${{ inputs.tag }}
+      run: |
+        set -euo pipefail
+        if ! [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+          echo "::error::the tag is not a version"; exit 1
+        fi
+        # a tag can move, so the commit is read once and everything below builds that commit
+        commit=$(git rev-parse --verify --quiet "refs/tags/$TAG^{commit}") || { echo "::error::tag $TAG not found"; exit 1; }
+        # GITHUB_SHA is the commit of master that this run started on
+        if ! git merge-base --is-ancestor "$commit" "$GITHUB_SHA"; then
+          echo "::error::tag $TAG is not on master; merge its commit first"; exit 1
+        fi
+        git checkout --quiet --detach "$commit"
+        echo "Releasing $TAG from $commit"
 
     - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
       with:
@@ -30,16 +61,51 @@ jobs:
     - name: Configure Docker Registry
       run: gcloud auth configure-docker us-central1-docker.pkg.dev
 
-    - name: Login to Docker Hub
-      uses: docker/login-action@dd4fa0671be5250ee6f50aedf4cb05514abda2c7 # v1.14.1
-      with:
-        username: ${{ secrets.DOCKER_USERNAME }}
-        password: ${{ secrets.DOCKER_PASSWORD }}
-
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f211e3e9ded2d9377c8cadc4489a4e38014bc4c9 # v1.7.0
 
+    # A published tag cannot be pushed again. Only a re-run of the same release keeps the image it already pushed.
+    - name: Check whether the image is already published
+      id: image
+      run: |
+        if docker buildx imagetools inspect "$IMAGE:$RELEASE_VER" > /dev/null 2>&1; then
+          if [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+            echo "::error::$IMAGE:$RELEASE_VER already exists; release a new version"; exit 1
+          fi
+          echo "published=true" >> "$GITHUB_OUTPUT"
+          echo "::notice::$IMAGE:$RELEASE_VER is already published, keeping it"
+        fi
+
+    - name: Check whether this is a pre-release
+      id: release
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        set -euo pipefail
+        prerelease=$(gh release view "$RELEASE_VER" --json isPrerelease --jq .isPrerelease)
+        echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+    # The chart has the version of the release, without the "v". Pre-releases publish no chart.
+    # Checked before the image is pushed. Only a re-run keeps the chart it already published.
+    - name: Check whether the chart version is already published
+      if: steps.release.outputs.prerelease == 'false'
+      id: chart
+      run: |
+        set -euo pipefail
+        version=${RELEASE_VER#v}
+        helm repo add robusta https://robusta-charts.storage.googleapis.com
+        found=$(helm search repo robusta/kubewatch --version "=$version" --output json | jq length)
+        if [ "$found" = 0 ]; then
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+        elif [ "$GITHUB_RUN_ATTEMPT" = 1 ]; then
+          echo "::error::chart $version is already published; release a new version"; exit 1
+        else
+          echo "::notice::chart $version is already published, keeping it"
+        fi
+
     - name: Build and push Docker images
+      if: steps.image.outputs.published != 'true'
       uses: docker/build-push-action@ac9327eae2b366085ac7f6a2d02df8aa8ead720a # v2.10.0
       with:
         file: Dockerfile
@@ -47,9 +113,16 @@ jobs:
         platforms: linux/arm64,linux/amd64
         push: true
         tags: |
-          us-central1-docker.pkg.dev/genuine-flight-317411/devel/kubewatch:${{ env.RELEASE_VER }}
-          robustadev/kubewatch:${{ env.RELEASE_VER }}
+          ${{ env.IMAGE }}:${{ env.RELEASE_VER }}
 
     - name: Upload helm chart
+      if: steps.chart.outputs.publish == 'true'
       run: |
+        set -euo pipefail
+        version=${RELEASE_VER#v}
+        sed -i "s/^  tag: v0\.0\.0$/  tag: $RELEASE_VER/" helm/kubewatch/values.yaml
+        sed -i -e "s/^version: 0\.0\.1$/version: $version/" -e "s/^appVersion: 0\.0\.0$/appVersion: $RELEASE_VER/" helm/kubewatch/Chart.yaml
+        grep -qxF "  tag: $RELEASE_VER" helm/kubewatch/values.yaml
+        grep -qxF "version: $version" helm/kubewatch/Chart.yaml
+        grep -qxF "appVersion: $RELEASE_VER" helm/kubewatch/Chart.yaml
         cd helm && ./upload_chart.sh

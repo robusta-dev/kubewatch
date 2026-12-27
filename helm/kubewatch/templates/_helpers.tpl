@@ -15,7 +15,12 @@ Create the name of the service account to use
 Return the proper Kubewatch image name
 */}}
 {{- define "kubewatch.image" -}}
-{{ include "common.images.image" (dict "imageRoot" .Values.image "global" .Values.global) }}
+{{- $image := .Values.image -}}
+{{- /* a custom registry replaces the default host instead of being added in front of it */ -}}
+{{- if or .Values.global.imageRegistry $image.registry -}}
+{{- $image = merge (dict "repository" (trimPrefix "us-central1-docker.pkg.dev/" $image.repository)) $image -}}
+{{- end -}}
+{{ include "common.images.image" (dict "imageRoot" $image "global" .Values.global) }}
 {{- end -}}
 
 {{/*
