@@ -11,7 +11,8 @@
 # CVE-2026-97032: requires Go >= 1.26.9
 # Patching CVE-2026-111943: requires Go >= 1.26.10
 # Patching CVE-2026-97054: requires Go >= 1.26.11
-FROM golang:1.26.11 AS builder
+# Patching CVE-2026-97044, CVE-2026-97047, CVE-2026-97048: requires Go >= 1.26.12
+FROM golang:1.26.12 AS builder
 
 RUN apt-get update && \
     dpkg --add-architecture arm64 &&\
